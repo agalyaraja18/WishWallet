@@ -1965,6 +1965,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
   bool get _canSaveManually {
     if (_name.text.trim().isEmpty) return false;
     if (!_hasValidPrice) return false;
+    if (_category == null) return false;
     final uri = Uri.tryParse(_url.text.trim());
     return uri != null &&
         uri.host.isNotEmpty &&
@@ -2104,6 +2105,89 @@ class _AddWishScreenState extends State<AddWishScreen> {
     );
   }
 
+  Widget _productNameField() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _fieldLabel('PRODUCT NAME'),
+      TextField(
+        controller: _name,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          prefixIcon: Icon(
+            Icons.shopping_bag_outlined,
+            color: pink,
+            size: 18,
+          ),
+          hintText: 'e.g. Red Check Saree',
+        ),
+      ),
+    ],
+  );
+
+  Widget _priceField() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _fieldLabel('PRICE (OPTIONAL)'),
+      TextField(
+        controller: _price,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) {
+          setState(() => _priceWasFetched = false);
+        },
+        decoration: InputDecoration(
+          prefixIcon: Icon(Icons.currency_rupee, color: pink, size: 18),
+          hintText: 'e.g. 1200',
+          errorText: _hasValidPrice
+              ? null
+              : 'Enter a valid non-negative price',
+        ),
+      ),
+    ],
+  );
+
+  Widget _manualEntryFallback() => Container(
+    margin: const EdgeInsets.only(top: 4, bottom: 14),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: palePink),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Enter product details manually',
+          style: TextStyle(
+            color: heading,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _scanError!,
+          style: const TextStyle(color: red, fontSize: 11),
+        ),
+        const SizedBox(height: 12),
+        _productNameField(),
+        const SizedBox(height: 12),
+        _priceField(),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            width: 175,
+            child: _PrimaryButton(
+              label: '♥  Save My Wish',
+              onPressed: !_scanning && _canSaveManually ? _saveWish : null,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -2131,20 +2215,8 @@ class _AddWishScreenState extends State<AddWishScreen> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
       children: [
-        _fieldLabel('PRODUCT NAME'),
-        TextField(
-          controller: _name,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(
-              Icons.shopping_bag_outlined,
-              color: pink,
-              size: 18,
-            ),
-            hintText: 'e.g. Red Check Saree',
-          ),
-        ),
-        const SizedBox(height: 17),
+        if (_scanError == null) _productNameField(),
+        if (_scanError == null) const SizedBox(height: 17),
         _fieldLabel('PRODUCT LINK'),
         TextField(
           controller: _url,
@@ -2179,39 +2251,8 @@ class _AddWishScreenState extends State<AddWishScreen> {
             ),
           ),
         ),
-        if (_scanError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _scanError!,
-                  style: const TextStyle(color: red, fontSize: 11),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Enter or edit the product name and price below, then save your wish.',
-                  style: TextStyle(color: ink, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        _fieldLabel('PRICE (OPTIONAL)'),
-        TextField(
-          controller: _price,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) {
-            setState(() => _priceWasFetched = false);
-          },
-          decoration: InputDecoration(
-            prefixIcon: Icon(Icons.currency_rupee, color: pink, size: 18),
-            hintText: 'e.g. 1200',
-            errorText: _hasValidPrice
-                ? null
-                : 'Enter a valid non-negative price',
-          ),
-        ),
+        if (_scanError != null) _manualEntryFallback(),
+        if (_scanError == null) _priceField(),
         const SizedBox(height: 17),
         _fieldLabel('CATEGORY'),
         if (_categories.isEmpty)
@@ -2243,17 +2284,19 @@ class _AddWishScreenState extends State<AddWishScreen> {
               if (value != null) setState(() => _category = value);
             },
           ),
-        const SizedBox(height: 34),
-        Align(
-          alignment: Alignment.centerRight,
-          child: SizedBox(
-            width: 175,
-            child: _PrimaryButton(
-              label: '♥  Save My Wish',
-              onPressed: !_scanning && _canSaveManually ? _saveWish : null,
+        if (_scanError == null) ...[
+          const SizedBox(height: 34),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 175,
+              child: _PrimaryButton(
+                label: '♥  Save My Wish',
+                onPressed: !_scanning && _canSaveManually ? _saveWish : null,
+              ),
             ),
           ),
-        ),
+        ],
       ],
     ),
   );

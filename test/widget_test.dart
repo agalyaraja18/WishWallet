@@ -127,15 +127,25 @@ void main() {
     );
     expect(
       find.text(
-        'Enter or edit the product name and price below, then save your wish.',
+        'Enter product details manually',
       ),
       findsOneWidget,
     );
+    expect(find.text('PRODUCT NAME'), findsOneWidget);
+    expect(find.text('PRICE (OPTIONAL)'), findsOneWidget);
     expect(find.text('Draft Saree'), findsOneWidget);
     expect(find.text('1250'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(0), 'Manual Saree');
+    await tester.enterText(find.byType(TextField).at(1), 'Manual Saree');
     await tester.enterText(find.byType(TextField).at(2), '1350');
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, '♥  Save My Wish'),
+          )
+          .onPressed,
+      isNotNull,
+    );
     await tester.tap(find.widgetWithText(ElevatedButton, '♥  Save My Wish'));
     await tester.pumpAndSettle();
     expect(find.text('Manual Saree'), findsOneWidget);
