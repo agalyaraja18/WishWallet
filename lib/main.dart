@@ -2012,11 +2012,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
     }
     setState(() {
       _scanning = true;
-      _price.clear();
-      _priceWasFetched = false;
-      _imageUrl = null;
       _scanError = null;
-      _name.clear();
     });
     try {
       final response = await http
@@ -2186,16 +2182,28 @@ class _AddWishScreenState extends State<AddWishScreen> {
         if (_scanError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: Text(
-              _scanError!,
-              style: const TextStyle(color: red, fontSize: 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _scanError!,
+                  style: const TextStyle(color: red, fontSize: 11),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Enter or edit the product name and price below, then save your wish.',
+                  style: TextStyle(color: ink, fontSize: 11),
+                ),
+              ],
             ),
           ),
         _fieldLabel('PRICE (OPTIONAL)'),
         TextField(
           controller: _price,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) {
+            setState(() => _priceWasFetched = false);
+          },
           decoration: InputDecoration(
             prefixIcon: Icon(Icons.currency_rupee, color: pink, size: 18),
             hintText: 'e.g. 1200',
