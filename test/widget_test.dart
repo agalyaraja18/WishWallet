@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('＋ Add a new wish'));
     await tester.pumpAndSettle();
     expect(find.text('Fetch name and price from link'), findsOneWidget);
-    expect(find.text('PRICE (OPTIONAL)'), findsNothing);
+    expect(find.text('PRICE (OPTIONAL)'), findsOneWidget);
     expect(
       tester
           .widget<ElevatedButton>(
@@ -124,10 +124,12 @@ void main() {
       findsOneWidget,
     );
     await tester.enterText(find.byType(TextField).at(0), 'Manual Saree');
+    await tester.enterText(find.byType(TextField).at(2), '1350');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ElevatedButton, '♥  Save My Wish'));
     await tester.pumpAndSettle();
     expect(find.text('Manual Saree'), findsOneWidget);
+    expect(find.text('₹1350'), findsOneWidget);
 
     await tester.tap(find.text('＋ Create a category'));
     await tester.pumpAndSettle();
@@ -160,6 +162,7 @@ void main() {
     await tester.tap(find.text('Continue with demo account'));
     await tester.pumpAndSettle();
     expect(find.text('Manual Saree'), findsOneWidget);
+    expect(find.text('₹1350'), findsOneWidget);
     await tester.drag(find.byType(ListView).last, const Offset(0, -1000));
     await tester.pumpAndSettle();
 

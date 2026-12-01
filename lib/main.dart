@@ -1840,8 +1840,38 @@ class _WishCard extends StatelessWidget {
             }
             if (action == 'open' && wish.url.isNotEmpty) {
               final uri = Uri.tryParse(wish.url);
-              if (uri != null && await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (uri == null ||
+                  uri.host.isEmpty ||
+                  !{'http', 'https'}.contains(uri.scheme)) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('This product link is invalid.'),
+                    ),
+                  );
+                }
+                return;
+              }
+              try {
+                final opened = await launchUrl(
+                  uri,
+                  mode: LaunchMode.externalApplication,
+                );
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Could not open this product link.'),
+                    ),
+                  );
+                }
+              } on Exception catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not open this product link: $error'),
+                    ),
+                  );
+                }
               }
             }
           },
@@ -1924,26 +1954,35 @@ class AddWishScreen extends StatefulWidget {
 class _AddWishScreenState extends State<AddWishScreen> {
   final _name = TextEditingController();
   final _url = TextEditingController();
+  final _price = TextEditingController();
   late final List<String> _categories = List.of(widget.categories);
   String? _imageUrl;
-  String? _scannedUrl;
   String? _scanError;
-  double? _fetchedPrice;
   late String? _category = _categories.isEmpty ? null : _categories.first;
   bool _scanning = false;
+  bool _priceWasFetched = false;
 
   bool get _canSaveManually {
     if (_name.text.trim().isEmpty) return false;
+    if (!_hasValidPrice) return false;
     final uri = Uri.tryParse(_url.text.trim());
     return uri != null &&
         uri.host.isNotEmpty &&
         {'http', 'https'}.contains(uri.scheme);
   }
 
+  bool get _hasValidPrice {
+    final priceText = _price.text.trim();
+    if (priceText.isEmpty) return true;
+    final price = double.tryParse(priceText);
+    return price != null && price.isFinite && price >= 0;
+  }
+
   @override
   void dispose() {
     _name.dispose();
     _url.dispose();
+    _price.dispose();
     super.dispose();
   }
 
@@ -1960,7 +1999,6 @@ class _AddWishScreenState extends State<AddWishScreen> {
     }
     if (apiBaseUrl.isEmpty) {
       setState(() {
-        _scannedUrl = null;
         _scanError = 'Automatic lookup is unavailable: this APK has no API configured. Enter the name to save manually.';
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1974,8 +2012,8 @@ class _AddWishScreenState extends State<AddWishScreen> {
     }
     setState(() {
       _scanning = true;
-      _scannedUrl = null;
-      _fetchedPrice = null;
+      _price.clear();
+      _priceWasFetched = false;
       _imageUrl = null;
       _scanError = null;
       _name.clear();
@@ -1997,20 +2035,27 @@ class _AddWishScreenState extends State<AddWishScreen> {
         );
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final price = data['price'];
-      if (price is! num || price < 0) {
-        throw Exception(
-          'This store did not provide a readable price. Try a direct product page link.',
-        );
-      }
       final scannedName = data['name'] as String? ?? '';
       if (scannedName.isNotEmpty) _name.text = scannedName;
+      final price = data['price'];
+      final hasScannedPrice = price is num && price >= 0 && price.isFinite;
+      if (hasScannedPrice) {
+        _price.text = price.toString();
+        _priceWasFetched = true;
+      }
       _imageUrl = data['image_url'] as String?;
-      _fetchedPrice = price.toDouble();
-      _scannedUrl = uri.toString();
+      if (scannedName.isEmpty && !hasScannedPrice) {
+        throw Exception(
+          'This store did not provide a product name or readable price. Enter them manually to continue.',
+        );
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product name and price fetched.')),
+        const SnackBar(
+          content: Text(
+            'Available product details fetched. You can edit them.',
+          ),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -2055,7 +2100,9 @@ class _AddWishScreenState extends State<AddWishScreen> {
         name: _name.text.trim(),
         url: url,
         category: _category!,
-        price: _fetchedPrice,
+        price: _price.text.trim().isEmpty
+            ? null
+            : double.parse(_price.text.trim()),
         imageUrl: _imageUrl,
       ),
     );
@@ -2108,8 +2155,8 @@ class _AddWishScreenState extends State<AddWishScreen> {
           keyboardType: TextInputType.url,
           onChanged: (_) {
             setState(() {
-              _scannedUrl = null;
-              _fetchedPrice = null;
+              if (_priceWasFetched) _price.clear();
+              _priceWasFetched = false;
               _imageUrl = null;
               _scanError = null;
             });
@@ -2136,36 +2183,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
             ),
           ),
         ),
-        if (_fetchedPrice != null)
-          Container(
-            margin: const EdgeInsets.only(bottom: 17),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palePink,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: red, size: 19),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Price fetched from product page',
-                    style: TextStyle(color: heading, fontSize: 12),
-                  ),
-                ),
-                Text(
-                  '₹${_formatPrice(_fetchedPrice!)}',
-                  style: const TextStyle(
-                    color: red,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_scanError != null)
+        if (_scanError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Text(
@@ -2173,6 +2191,19 @@ class _AddWishScreenState extends State<AddWishScreen> {
               style: const TextStyle(color: red, fontSize: 11),
             ),
           ),
+        _fieldLabel('PRICE (OPTIONAL)'),
+        TextField(
+          controller: _price,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            prefixIcon: Icon(Icons.currency_rupee, color: pink, size: 18),
+            hintText: 'e.g. 1200',
+            errorText: _hasValidPrice
+                ? null
+                : 'Enter a valid non-negative price',
+          ),
+        ),
         const SizedBox(height: 17),
         _fieldLabel('CATEGORY'),
         if (_categories.isEmpty)
@@ -2211,11 +2242,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
             width: 175,
             child: _PrimaryButton(
               label: '♥  Save My Wish',
-              onPressed:
-                  !_scanning &&
-                      (_scannedUrl == _url.text.trim() || _canSaveManually)
-                  ? _saveWish
-                  : null,
+              onPressed: !_scanning && _canSaveManually ? _saveWish : null,
             ),
           ),
         ),
