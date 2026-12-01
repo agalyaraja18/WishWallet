@@ -1837,42 +1837,10 @@ class _WishCard extends StatelessWidget {
                   );
                 }
               }
+              return;
             }
             if (action == 'open' && wish.url.isNotEmpty) {
-              final uri = Uri.tryParse(wish.url);
-              if (uri == null ||
-                  uri.host.isEmpty ||
-                  !{'http', 'https'}.contains(uri.scheme)) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('This product link is invalid.'),
-                    ),
-                  );
-                }
-                return;
-              }
-              try {
-                final opened = await launchUrl(
-                  uri,
-                  mode: LaunchMode.externalApplication,
-                );
-                if (!opened && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Could not open this product link.'),
-                    ),
-                  );
-                }
-              } on Exception catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Could not open this product link: $error'),
-                    ),
-                  );
-                }
-              }
+              await _openProductLink(context, wish.url);
             }
           },
           itemBuilder: (_) => [
@@ -1993,6 +1961,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
         !uri.hasScheme ||
         uri.host.isEmpty ||
         !{'http', 'https'}.contains(uri.scheme)) {
+      setState(() => _scanError = 'Enter a valid product URL first.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter a valid product URL first.')),
       );
@@ -2041,9 +2010,9 @@ class _AddWishScreenState extends State<AddWishScreen> {
         _priceWasFetched = true;
       }
       _imageUrl = data['image_url'] as String?;
-      if (scannedName.isEmpty && !hasScannedPrice) {
+      if (scannedName.isEmpty || !hasScannedPrice) {
         throw Exception(
-          'This store did not provide a product name or readable price. Enter them manually to continue.',
+          'This store did not provide both a product name and readable price. Enter or edit the details manually to continue.',
         );
       }
       if (!mounted) return;
@@ -2113,11 +2082,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
         controller: _name,
         onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(
-          prefixIcon: Icon(
-            Icons.shopping_bag_outlined,
-            color: pink,
-            size: 18,
-          ),
+          prefixIcon: Icon(Icons.shopping_bag_outlined, color: pink, size: 18),
           hintText: 'e.g. Red Check Saree',
         ),
       ),
@@ -2137,15 +2102,13 @@ class _AddWishScreenState extends State<AddWishScreen> {
         decoration: InputDecoration(
           prefixIcon: Icon(Icons.currency_rupee, color: pink, size: 18),
           hintText: 'e.g. 1200',
-          errorText: _hasValidPrice
-              ? null
-              : 'Enter a valid non-negative price',
+          errorText: _hasValidPrice ? null : 'Enter a valid non-negative price',
         ),
       ),
     ],
   );
 
-  Widget _manualEntryFallback() => Container(
+  Widget _scanErrorMessage() => Container(
     margin: const EdgeInsets.only(top: 4, bottom: 14),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -2165,25 +2128,7 @@ class _AddWishScreenState extends State<AddWishScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          _scanError!,
-          style: const TextStyle(color: red, fontSize: 11),
-        ),
-        const SizedBox(height: 12),
-        _productNameField(),
-        const SizedBox(height: 12),
-        _priceField(),
-        const SizedBox(height: 14),
-        Align(
-          alignment: Alignment.centerRight,
-          child: SizedBox(
-            width: 175,
-            child: _PrimaryButton(
-              label: '♥  Save My Wish',
-              onPressed: !_scanning && _canSaveManually ? _saveWish : null,
-            ),
-          ),
-        ),
+        Text(_scanError!, style: const TextStyle(color: red, fontSize: 11)),
       ],
     ),
   );
@@ -2215,8 +2160,8 @@ class _AddWishScreenState extends State<AddWishScreen> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
       children: [
-        if (_scanError == null) _productNameField(),
-        if (_scanError == null) const SizedBox(height: 17),
+        _productNameField(),
+        const SizedBox(height: 17),
         _fieldLabel('PRODUCT LINK'),
         TextField(
           controller: _url,
@@ -2235,24 +2180,34 @@ class _AddWishScreenState extends State<AddWishScreen> {
           ),
         ),
         const SizedBox(height: 7),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: _scanning ? null : _scan,
-            icon: _scanning
-                ? const SizedBox(
-                    height: 14,
-                    width: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.auto_awesome, size: 16),
-            label: Text(
-              _scanning ? 'Fetching…' : 'Fetch name and price from link',
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: _url.text.trim().isEmpty
+                  ? null
+                  : () => _openProductLink(context, _url.text),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Open link'),
             ),
-          ),
+            TextButton.icon(
+              onPressed: _scanning ? null : _scan,
+              icon: _scanning
+                  ? const SizedBox(
+                      height: 14,
+                      width: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome, size: 16),
+              label: Text(
+                _scanning ? 'Fetching…' : 'Fetch name and price from link',
+              ),
+            ),
+          ],
         ),
-        if (_scanError != null) _manualEntryFallback(),
-        if (_scanError == null) _priceField(),
+        if (_scanError != null) _scanErrorMessage(),
+        _priceField(),
         const SizedBox(height: 17),
         _fieldLabel('CATEGORY'),
         if (_categories.isEmpty)
@@ -2284,19 +2239,17 @@ class _AddWishScreenState extends State<AddWishScreen> {
               if (value != null) setState(() => _category = value);
             },
           ),
-        if (_scanError == null) ...[
-          const SizedBox(height: 34),
-          Align(
-            alignment: Alignment.centerRight,
-            child: SizedBox(
-              width: 175,
-              child: _PrimaryButton(
-                label: '♥  Save My Wish',
-                onPressed: !_scanning && _canSaveManually ? _saveWish : null,
-              ),
+        const SizedBox(height: 34),
+        Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            width: 175,
+            child: _PrimaryButton(
+              label: '♥  Save My Wish',
+              onPressed: !_scanning && _canSaveManually ? _saveWish : null,
             ),
           ),
-        ],
+        ),
       ],
     ),
   );
@@ -2796,6 +2749,43 @@ Widget _statCard(IconData icon, int value, String label) => Container(
 );
 
 String _hostName(String url) => Uri.tryParse(url)?.host ?? url;
+
+Future<void> _openProductLink(BuildContext context, String value) async {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      uri.host.isEmpty ||
+      !{'http', 'https'}.contains(uri.scheme)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('This product link is invalid.')),
+    );
+    return;
+  }
+
+  Object? launchError;
+  try {
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+  } on Exception catch (error) {
+    launchError = error;
+  }
+
+  try {
+    if (await launchUrl(uri, mode: LaunchMode.platformDefault)) return;
+  } on Exception catch (error) {
+    launchError = error;
+  }
+
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          launchError == null
+              ? 'Could not open this product link.'
+              : 'Could not open this product link: $launchError',
+        ),
+      ),
+    );
+  }
+}
 
 String _formatPrice(double price) => price == price.roundToDouble()
     ? price.toStringAsFixed(0)

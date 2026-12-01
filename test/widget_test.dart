@@ -117,6 +117,13 @@ void main() {
       find.byType(TextField).at(1),
       'https://example.com/saree',
     );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Open link'))
+          .onPressed,
+      isNotNull,
+    );
     await tester.enterText(find.byType(TextField).at(0), 'Draft Saree');
     await tester.enterText(find.byType(TextField).at(2), '1250');
     await tester.tap(find.text('Fetch name and price from link'));
@@ -125,17 +132,12 @@ void main() {
       find.textContaining('Automatic lookup is unavailable:'),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        'Enter product details manually',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Enter product details manually'), findsOneWidget);
     expect(find.text('PRODUCT NAME'), findsOneWidget);
     expect(find.text('PRICE (OPTIONAL)'), findsOneWidget);
     expect(find.text('Draft Saree'), findsOneWidget);
     expect(find.text('1250'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(1), 'Manual Saree');
+    await tester.enterText(find.byType(TextField).at(0), 'Manual Saree');
     await tester.enterText(find.byType(TextField).at(2), '1350');
     await tester.pumpAndSettle();
     expect(
